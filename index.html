@@ -173,7 +173,7 @@ const today = new Date(); today.setHours(0,0,0,0);
 let view = 'semana';
 let wk = today.getDay()===0 ? addD(monday(today),7) : monday(today);
 let year = today.getFullYear();
-let patQ = '', sortMode = false, sel = null, pm = new Date(today.getFullYear(), today.getMonth(), 1);
+let ajSec = null, patQ = '', sortMode = false, sel = null, pm = new Date(today.getFullYear(), today.getMonth(), 1);
 const byOrd = (a,b) => (a.archived-b.archived) || ((a.order??9999)-(b.order??9999)) || a.nino.localeCompare(b.nino,'es');
 
 const P = id => S.patients.find(p => p.id === id);
@@ -493,38 +493,41 @@ function editPatient(id, after){
 
 // ---------- AJUSTES ----------
 function vAjustes(){
-  $('ttl').textContent = 'Ajustes'; $('sub').textContent = 'Horario, textos, festivos y copia de seguridad'; $('nav').innerHTML = '';
+  $('ttl').textContent = 'Ajustes'; $('sub').textContent = 'Horario, textos, festivos y copia de seguridad'; 
   const st = S.settings;
   const yrs = [...new Set(Object.keys(S.marks).map(d=>d.slice(0,4)))].sort();
   const mkList = Object.keys(S.marks).filter(d=>d>=ymd(addD(today,-31))).sort();
-  return `<h2 class="sec">Horario normal</h2><div class="card">
+  const AJ = [['horario','Horario normal','Días y horas de trabajo'],['textos','Textos del mensaje','Saludos y despedidas'],['precio','Precio para las familias',`${fee()} € por sesión`],['tarifa','Tu sueldo','Tarifa, descuento y mínimo'],['marcas','Festivos, cole, cursos y vacaciones','Añadir o quitar días marcados'],['copia','Copia de seguridad','Guardar o recuperar tus datos']];
+  const cur = AJ.find(x => x[0]===ajSec);
+  $('nav').innerHTML = cur ? `<button class="s" data-aj="" aria-label="Volver a Ajustes">‹</button><span class="t">${cur[1]}</span>` : '';
+  const menu = cur ? '' : `<div class="card list">${AJ.map(([k,t,d])=>`<div class="it" data-aj="${k}"><span style="flex:1"><b>${t}</b><br><small class="note">${d}</small></span><span style="color:var(--mute);font-size:1.4rem;flex:none">›</span></div>`).join('')}</div>`;
+  return menu + `<div data-ajs="horario" ${ajSec==="horario"?"":"hidden"}><div class="card">
      <label>Días que trabajas</label><div class="row">${[1,2,3,4,5,6].map(i=>`<label class="tog" style="flex:0 0 auto;margin-right:8px"><input type="checkbox" data-wd="${i}" ${st.days.includes(i)?'checked':''}> ${DS[i]}</label>`).join('')}</div>
      ${[1,2,3,4,5,6].map(i=>`<div data-hrow="${i}" ${st.days.includes(i)?'':'hidden'}><label for="shr${i}">Horas del ${DN[i]}</label><input id="shr${i}" value="${esc(defH(i).join(', '))}"></div>`).join('')}
-     <p class="note">Por ejemplo: 16:00, 17:00, 18:00, 19:00. Para cambiar solo un día o una semana, hazlo desde la pestaña Semana.</p></div>
-   <h2 class="sec">Textos del mensaje</h2><div class="card">
+     <p class="note">Por ejemplo: 16:00, 17:00, 18:00, 19:00. Para cambiar solo un día o una semana, hazlo desde la pestaña Semana.</p><div class="row" style="margin-top:12px"><button class="p" data-act="saveset">Guardar</button></div></div></div>
+   <div data-ajs="textos" ${ajSec==="textos"?"":"hidden"}><div class="card">
      <label for="g1">Saludo a la familia</label><input id="g1" value="${esc(st.greeting)}">
      <label for="g2">Saludo si escribes al paciente</label><input id="g2" value="${esc(st.greetingDirect)}">
      <label for="g3">Despedida 1</label><input id="g3" value="${esc(st.closeAbrazo)}">
-     <label for="g4">Despedida 2</label><input id="g4" value="${esc(st.closeSaludo)}"></div>
-   <h2 class="sec">Precio para las familias</h2><div class="card"><label for="sfee">Precio de cada sesión (€)</label><input id="sfee" inputmode="decimal" value="${fee()}"><p class="note">Se usa para calcular lo que paga cada paciente en la pestaña Pacientes.</p></div>
-   <h2 class="sec">Tarifa normal</h2><div class="card"><div class="row">
+     <label for="g4">Despedida 2</label><input id="g4" value="${esc(st.closeSaludo)}"><div class="row" style="margin-top:12px"><button class="p" data-act="saveset">Guardar</button></div></div></div>
+   <div data-ajs="precio" ${ajSec==="precio"?"":"hidden"}><div class="card"><label for="sfee">Precio de cada sesión (€)</label><input id="sfee" inputmode="decimal" value="${fee()}"><p class="note">Se usa para calcular lo que paga cada paciente en la pestaña Pacientes.</p><div class="row" style="margin-top:12px"><button class="p" data-act="saveset">Guardar</button></div></div></div>
+   <div data-ajs="tarifa" ${ajSec==="tarifa"?"":"hidden"}><div class="card"><div class="row">
      <div><label for="s1">€ por sesión</label><input id="s1" type="number" step="0.01" inputmode="decimal" value="${st.salary.rate}"></div>
      <div><label for="s2">Se descuenta</label><input id="s2" type="number" step="0.01" inputmode="decimal" value="${st.salary.discount}"></div></div><div class="row">
      <div><label for="s3">Sueldo mínimo</label><input id="s3" type="number" step="0.01" inputmode="decimal" value="${st.salary.min}"></div>
      <div><label for="s4">Base para el extra</label><input id="s4" type="number" step="0.01" inputmode="decimal" value="${st.salary.extraBase}"></div></div>
-     <p class="note">Sueldo = sesiones × tarifa − descuento (nunca por debajo del mínimo). Extra = sueldo − base. Los meses con tarifa distinta se cambian en Sueldo.</p></div>
-   <div class="row"><button class="p" data-act="saveset">Guardar ajustes</button></div>
-   <h2 class="sec">Festivos, cole, cursos y vacaciones</h2><div class="card">
+     <p class="note">Sueldo = sesiones × tarifa − descuento (nunca por debajo del mínimo). Extra = sueldo − base. Los meses con tarifa distinta se cambian en Sueldo.</p><div class="row" style="margin-top:12px"><button class="p" data-act="saveset">Guardar</button></div></div></div>
+   <div data-ajs="marcas" ${ajSec==="marcas"?"":"hidden"}><div class="card">
      <div class="row"><div><label for="f1">Desde</label><input id="f1" type="date"></div><div><label for="f2">Hasta (opcional)</label><input id="f2" type="date"></div></div>
      <label for="f3">Tipo</label><select id="f3">${Object.entries(MARKS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
      <div class="row" style="margin-top:10px"><button class="p" data-act="addmark">Añadir</button></div>
      <p class="note">Cargados: ${yrs.join(', ')||'ninguno'}. Abajo, los próximos.</p>
-     <div class="list">${mkList.map(d=>`<div class="it" style="cursor:default"><span>${DS[pd(d).getDay()]} ${pd(d).getDate()} ${MN[pd(d).getMonth()].slice(0,3)} ${d.slice(0,4)}</span><span class="chips">${S.marks[d].map(m=>`<span class="chip m-${m}">${MARKS[m]}</span>`).join('')}<button class="s del" data-rmk="${d}" aria-label="Quitar">✕</button></span></div>`).join('')}</div></div>
-   <h2 class="sec">Copia de seguridad</h2><div class="card">
+     <div class="list">${mkList.map(d=>`<div class="it" style="cursor:default"><span>${DS[pd(d).getDay()]} ${pd(d).getDate()} ${MN[pd(d).getMonth()].slice(0,3)} ${d.slice(0,4)}</span><span class="chips">${S.marks[d].map(m=>`<span class="chip m-${m}">${MARKS[m]}</span>`).join('')}<button class="s del" data-rmk="${d}" aria-label="Quitar">✕</button></span></div>`).join('')}</div></div></div>
+   <div data-ajs="copia" ${ajSec==="copia"?"":"hidden"}><div class="card">
      <p class="note" style="margin-top:0">La app guarda todo sola en este móvil, por duplicado. Haz una copia solo si vas a cambiar de móvil o borrar la app. ${S.lastBackup?'Última copia: '+pd(S.lastBackup).toLocaleDateString('es-ES')+'.':'Aún no has hecho ninguna.'}</p>
      <div class="row"><button class="p" data-act="export">Guardar copia</button><button data-act="copyjson">Copiar como texto</button></div>
      <label for="imp">Recuperar una copia</label><input id="imp" type="file" accept=".json,application/json,text/plain">
-     <p class="note">Al recuperar una copia se sustituyen todos los datos actuales.</p></div>`;
+     <p class="note">Al recuperar una copia se sustituyen todos los datos actuales.</p></div></div>`;
 }
 function backupBlob(){ return new Blob([JSON.stringify(S)], {type:'application/json'}); }
 async function exportData(){
@@ -541,10 +544,11 @@ function render(){ renderTabs(); $('main').innerHTML = VIEWS[view](); }
 
 document.addEventListener('click', e => {
   if (dlg.open && dlg.contains(e.target)) return;
-  const b = e.target.closest('[data-msg],[data-tab],[data-nav],[data-yr],[data-add],[data-ap],[data-day],[data-act],[data-copy],[data-month],[data-pat],[data-rmk],[data-go],[data-mv],[data-pm]');
+  const b = e.target.closest('[data-aj],[data-msg],[data-tab],[data-nav],[data-yr],[data-add],[data-ap],[data-day],[data-act],[data-copy],[data-month],[data-pat],[data-rmk],[data-go],[data-mv],[data-pm]');
   if (!b) return; const ds = b.dataset;
   if (ds.msg) return msgSheet(ds.msg);
-  if (ds.tab || ds.go){ view = ds.tab || ds.go; render(); scrollTo(0,0); return; }
+  if (ds.aj !== undefined){ ajSec = ds.aj || null; render(); scrollTo(0,0); return; }
+  if (ds.tab || ds.go){ view = ds.tab || ds.go; if (view==='ajustes') ajSec = null; render(); scrollTo(0,0); return; }
   if (ds.nav){ const d=+ds.d; wk = d ? addD(wk,7*d) : (today.getDay()===0 ? addD(monday(today),7) : monday(today)); render(); return; }
   if (ds.yr){ year += +ds.yr; render(); return; }
   if (ds.pm){ pm = new Date(pm.getFullYear(), pm.getMonth() + +ds.pm, 1); render(); return; }
