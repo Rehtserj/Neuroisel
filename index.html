@@ -260,9 +260,9 @@ function addAppt(ds,t){ pickPatient(`${DN[pd(ds).getDay()]} ${pd(ds).getDate()} 
 function editAppt(id){
   const a = S.appts.find(x=>x.id===id); if(!a) return; const p = P(a.pid)||{nino:'?'};
   const inf = dayInfo(a.date); const times=[...new Set([...inf.hours,a.time])].sort();
-  sheet(`<button class="pname" data-chg="1" aria-label="Cambiar paciente"><span>${esc(p.nino)}</span><small>Cambiar ›</small></button><p class="note">${DN[pd(a.date).getDay()]} ${pd(a.date).getDate()} de ${MN[pd(a.date).getMonth()]}${p.madre?' · '+esc(p.madre):''}</p>
+  sheet(`<button class="pname" data-chg="1" aria-label="Cambiar paciente"><span>${esc(p.nino)}</span><small>Cambiar ›</small></button>
     ${p.nomsg?'':`<label>Estado</label><div class="seg">${Object.entries(STL).map(([k,l])=>`<button data-st="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>`}
-    <p class="note">Al cambiar la hora, las sesiones siguientes de ese día se ponen seguidas, de hora en hora.</p><label for="at">Hora</label><input id="at" type="time" step="300" value="${a.time}">
+    <label for="at">Hora</label><input id="at" type="time" step="300" value="${a.time}">
     <label for="ad">Día</label><input id="ad" type="date" value="${a.date}">
     <div class="row" style="margin-top:14px"><button class="del" data-del="1">Borrar cita</button></div>
     <div class="row" style="margin-top:8px"><button class="p" data-x="1">Hecho</button></div>`, sh => {
