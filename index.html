@@ -113,6 +113,7 @@ dialog::backdrop{background:rgba(10,12,25,.5)}
 h2.sec{font-size:17px;margin:18px 4px 8px}
 .pname:focus,.pname:focus-visible{outline:none}
 .pname{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:#eef6e9;border:1px solid #cfe3c3;border-radius:12px;padding:10px 14px;margin:0 0 6px;font:inherit;font-size:1.2rem;font-weight:700;color:inherit;text-align:left;cursor:pointer}.pname small{font-size:.85rem;font-weight:600;color:var(--pri,#3f7d20);flex:none}
+.dot{position:absolute;top:6px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:#e5484d;display:inline-block;flex:none}
 @keyframes sl{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes sr{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 main.sl{animation:sl .22s ease-out}main.sr{animation:sr .22s ease-out}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -205,7 +206,9 @@ const IC = {
  ajustes:'<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
 };
 const TABS = [['semana','Semana'],['sueldo','Sueldo'],['pacientes','Pacientes'],['ajustes','Ajustes']];
-function renderTabs(){ $('tabs').innerHTML = TABS.map(([k,l]) => `<button data-tab="${k}" aria-current="${view===k}"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}</button>`).join(''); }
+const needBk = () => S.patients.length > 0 && (!S.lastBackup || (today - pd(S.lastBackup)) / 864e5 >= 30);
+const dot = '<span class="dot" aria-label="Toca hacer copia"></span>';
+function renderTabs(){ $('tabs').innerHTML = TABS.map(([k,l]) => `<button data-tab="${k}" aria-current="${view===k}" style="position:relative"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}${k==='ajustes'&&needBk()?dot:''}</button>`).join(''); }
 
 function weekLabel(w){ const e = addD(w,6); return w.getMonth()===e.getMonth() ? `${w.getDate()} – ${e.getDate()} ${MN[e.getMonth()]}` : `${w.getDate()} ${MN[w.getMonth()].slice(0,3)} – ${e.getDate()} ${MN[e.getMonth()].slice(0,3)}`; }
 function navBar(label, id){ label = label + (wk.getFullYear()!==today.getFullYear() ? ' ' + wk.getFullYear() : ''); return `<button class="s" data-nav="${id}" data-d="-1" aria-label="Semana anterior">‹</button><span class="t">${label}</span><button class="s ${ymd(wk)===ymd(today.getDay()===0?addD(monday(today),7):monday(today))?'':'off'}" data-nav="${id}" data-d="0">Hoy</button><button class="s" data-nav="${id}" data-d="1" aria-label="Semana siguiente">›</button>`; }
@@ -500,7 +503,7 @@ function vAjustes(){
   const AJ = [['horario','Horario normal','Días y horas de trabajo'],['textos','Textos del mensaje','Saludos y despedidas'],['precio','Precio para las familias',`${fee()} € por sesión`],['tarifa','Tu sueldo','Tarifa, descuento y mínimo'],['marcas','Festivos, cole, cursos y vacaciones','Añadir o quitar días marcados'],['copia','Copia de seguridad','Guardar o recuperar tus datos']];
   const cur = AJ.find(x => x[0]===ajSec);
   $('nav').innerHTML = cur ? `<button class="s" data-aj="" aria-label="Volver a Ajustes">‹</button><span class="t">${cur[1]}</span>` : '';
-  const menu = cur ? '' : `<div class="card list">${AJ.map(([k,t,d])=>`<div class="it" data-aj="${k}"><span style="flex:1"><b>${t}</b><br><small class="note">${d}</small></span><span style="color:var(--mute);font-size:1.4rem;flex:none">›</span></div>`).join('')}</div>`;
+  const menu = cur ? '' : `<div class="card list">${AJ.map(([k,t,d])=>`<div class="it" data-aj="${k}"><span style="flex:1"><b>${t}</b><br><small class="note">${d}</small></span>${k==='copia'&&needBk()?'<span class="dot" style="position:static;margin-right:10px"></span>':''}<span style="color:var(--mute);font-size:1.4rem;flex:none">›</span></div>`).join('')}</div>`;
   return menu + `<div data-ajs="horario" ${ajSec==="horario"?"":"hidden"}><div class="card">
      <label>Días que trabajas</label><div class="row">${[1,2,3,4,5,6].map(i=>`<label class="tog" style="flex:0 0 auto;margin-right:8px"><input type="checkbox" data-wd="${i}" ${st.days.includes(i)?'checked':''}> ${DS[i]}</label>`).join('')}</div>
      ${[1,2,3,4,5,6].map(i=>`<div data-hrow="${i}" ${st.days.includes(i)?'':'hidden'}><label for="shr${i}">Horas del ${DN[i]}</label><input id="shr${i}" value="${esc(defH(i).join(', '))}"></div>`).join('')}
