@@ -110,6 +110,7 @@ dialog::backdrop{background:rgba(10,12,25,.5)}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#151826;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 h2.sec{font-size:17px;margin:18px 4px 8px}
+.pname{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:#eef6e9;border:1px solid #cfe3c3;border-radius:12px;padding:10px 14px;margin:0 0 6px;font:inherit;font-size:1.2rem;font-weight:700;color:inherit;text-align:left;cursor:pointer}.pname small{font-size:.85rem;font-weight:600;color:var(--pri,#3f7d20);flex:none}
 @keyframes sl{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes sr{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 main.sl{animation:sl .22s ease-out}main.sr{animation:sr .22s ease-out}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -156,7 +157,8 @@ try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { storageOk = false;
 const fresh = !S;
 if (!S) S = JSON.parse(JSON.stringify(SEED));
 function migrate(){ S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {}; S.settings.dayHours ??= {};
-  if (S.v < 2){ const h = (S.settings.hours||[]).filter(x => x !== '16:00'); if (h.length) { S.settings.dayHours[3] = h; S.settings.dayHours[4] = [...h]; } S.v = 2; } }
+  if (S.v < 2){ const h = (S.settings.hours||[]).filter(x => x !== '16:00'); if (h.length) { S.settings.dayHours[3] = h; S.settings.dayHours[4] = [...h]; } S.v = 2; }
+  if (S.v < 3){ (S.patients||[]).forEach(p => { if (p.w === 0.5 && p.fee == null) p.fee = 25; }); S.v = 3; } }
 migrate();
 const idb = () => new Promise((ok,ko) => { try { const r = indexedDB.open('neuroisel',1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = ko; } catch(e){ ko(e); } });
 const idbPut = v => idb().then(db => { const tx = db.transaction('kv','readwrite'); tx.objectStore('kv').put(v, KEY); }).catch(()=>{});
@@ -178,6 +180,8 @@ const dayInfo = ds => { const c = S.dayCfg[ds]; const wd = pd(ds).getDay();
   return c ? {on:c.on, hours:c.hours?.length?c.hours:defH(wd)} : {on:S.settings.days.includes(wd), hours:defH(wd)}; };
 const apptsOn = ds => S.appts.filter(a => a.date === ds);
 const marksOn = ds => S.marks[ds] || [];
+const fee = p => (p && p.fee != null && p.fee !== '') ? +p.fee : (S.settings.fee ?? 55);
+const eur0 = n => n.toLocaleString('es-ES',{maximumFractionDigits:2}) + ' €';
 const salFor = ym => ({...S.settings.salary, ...(S.salaryMonths[ym]||{})});
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),1800); }
@@ -254,12 +258,11 @@ function addAppt(ds,t){ pickPatient(`${DN[pd(ds).getDay()]} ${pd(ds).getDate()} 
 function editAppt(id){
   const a = S.appts.find(x=>x.id===id); if(!a) return; const p = P(a.pid)||{nino:'?'};
   const inf = dayInfo(a.date); const times=[...new Set([...inf.hours,a.time])].sort();
-  sheet(`<h3>${esc(p.nino)}</h3><p class="note">${DN[pd(a.date).getDay()]} ${pd(a.date).getDate()} de ${MN[pd(a.date).getMonth()]}${p.madre?' · '+esc(p.madre):''}</p>
-    ${p.nomsg?'':`<label>Estado</label><div class="seg">${Object.entries(STL).map(([k,l])=>`<button data-st="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>
-    <p class="note">${a.st==='n'?'Aún sin mensaje enviado: se pondrá en Pendiente al enviarlo. ':''}Solo las confirmadas cuentan para el sueldo.</p>`}
+  sheet(`<button class="pname" data-chg="1" aria-label="Cambiar paciente"><span>${esc(p.nino)}</span><small>Cambiar ›</small></button><p class="note">${DN[pd(a.date).getDay()]} ${pd(a.date).getDate()} de ${MN[pd(a.date).getMonth()]}${p.madre?' · '+esc(p.madre):''}</p>
+    ${p.nomsg?'':`<label>Estado</label><div class="seg">${Object.entries(STL).map(([k,l])=>`<button data-st="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>`}
     <p class="note">Al cambiar la hora, las sesiones siguientes de ese día se ponen seguidas, de hora en hora.</p><label for="at">Hora</label><input id="at" type="time" step="300" value="${a.time}">
     <label for="ad">Día</label><input id="ad" type="date" value="${a.date}">
-    <div class="row" style="margin-top:14px"><button data-chg="1">Cambiar paciente</button><button class="del" data-del="1">Borrar cita</button></div>
+    <div class="row" style="margin-top:14px"><button class="del" data-del="1">Borrar cita</button></div>
     <div class="row" style="margin-top:8px"><button class="p" data-x="1">Hecho</button></div>`, sh => {
     const clear = () => { S.appts = S.appts.filter(x => x===a || x.date!==a.date || x.time!==a.time); };
     sh.querySelector('#at').addEventListener('change', e => { const v = normH(e.target.value); if (v && v!==a.time){ shiftDay(a, v); save(); toast('Horas del día ajustadas'); } });
@@ -457,7 +460,7 @@ function vPacientes(){
     <div class="card list">${act.map((p,i)=>`<div class="it" style="cursor:default"><span><b>${esc(p.nino)}</b>${p.madre?`<br><small class="note">${esc(p.madre)}</small>`:''}</span><span class="row" style="flex:none;gap:6px"><button class="s" data-mv="${p.id}" data-d="-1" aria-label="Subir" ${i?'':'disabled'}>↑</button><button class="s" data-mv="${p.id}" data-d="1" aria-label="Bajar" ${i<act.length-1?'':'disabled'}>↓</button></span></div>`).join('')}</div>`; }
   const selBar = sel ? `<div class="card row" style="position:sticky;top:0;z-index:3;align-items:center"><b style="flex:1 0 100%">${sel.size} seleccionados</b><button class="s" data-act="selarch" ${sel.size?'':'disabled'}>Archivar</button><button class="s" data-act="selunarch" ${sel.size?'':'disabled'}>Desarchivar</button><button class="s" data-act="seloff">Cancelar</button></div>` : '';
   return selBar + `<div class="row" style="margin-bottom:12px"><input id="patq" placeholder="Buscar" value="${esc(patQ)}" autocomplete="off"><button data-act="sorton" style="flex:none">Ordenar</button><button class="p" data-act="newpat" style="flex:none">+ Nuevo</button></div>
-   <div class="card list">${ps.map(p=>`<div class="it" data-pat="${p.id}" style="${p.archived?'opacity:.5;':''}${sel?.has(p.id)?'background:var(--pri2);margin:0 -12px;padding-inline:12px;':''}">${sel?`<input type="checkbox" tabindex="-1" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px;min-height:0;flex:none;pointer-events:none">`:''}<span style="flex:1"><b>${esc(p.nino)}</b>${age(p.nac)!==null?` <span class="note">(${age(p.nac)})</span>`:''}<br><small class="note">${esc(p.madre||'')}${p.nomsg?' · sin mensaje':''}${p.cierre==='saludo'?' · “Un saludo”':''}${p.archived?' · archivado':''}</small></span><b style="font-variant-numeric:tabular-nums;${cnt[p.id]?'':'color:var(--mute);font-weight:400'}">${cnt[p.id]||0}</b></div>`).join('')||'<p class="note">Sin resultados.</p>'}</div>`;
+   <div class="card list">${ps.map(p=>`<div class="it" data-pat="${p.id}" style="${p.archived?'opacity:.5;':''}${sel?.has(p.id)?'background:var(--pri2);margin:0 -12px;padding-inline:12px;':''}">${sel?`<input type="checkbox" tabindex="-1" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px;min-height:0;flex:none;pointer-events:none">`:''}<span style="flex:1"><b>${esc(p.nino)}</b>${age(p.nac)!==null?` <span class="note">(${age(p.nac)})</span>`:''}<br><small class="note">${esc(p.madre||'')}${p.nomsg?' · sin mensaje':''}${p.cierre==='saludo'?' · “Un saludo”':''}${p.archived?' · archivado':''}</small></span><span style="text-align:right;flex:none;font-variant-numeric:tabular-nums"><b style="${cnt[p.id]?'':'color:var(--mute);font-weight:400'}">${cnt[p.id]||0}</b>${!p.nomsg&&cnt[p.id]?`<br><small class="note">${eur0(cnt[p.id]*fee(p))}</small>`:''}</span></div>`).join('')||'<p class="note">Sin resultados.</p>'}</div>`;
 }
 function editPatient(id, after){
   const p = P(id);
@@ -467,15 +470,17 @@ function editPatient(id, after){
     <label for="pb">Fecha o año de nacimiento</label><input id="pb" value="${esc(p.nac||'')}" placeholder="Ej. 14/03/2019 o 2019" inputmode="numeric">
     <label for="pt">Teléfono de WhatsApp (para abrir su chat directamente)</label><input id="pt" type="tel" inputmode="tel" value="${esc(p.tel)}" placeholder="Para abrir su chat directamente">
     <label for="pc">Despedida del mensaje</label><select id="pc"><option value="abrazo" ${p.cierre!=='saludo'?'selected':''}>${esc(S.settings.closeAbrazo)}</option><option value="saludo" ${p.cierre==='saludo'?'selected':''}>${esc(S.settings.closeSaludo)}</option></select>
+    <label for="pf">Precio por sesión (€)</label><input id="pf" inputmode="decimal" value="${p.fee ?? ''}" placeholder="${S.settings.fee ?? 55} € (el normal)">
     <label class="tog"><input type="checkbox" id="pnm" ${p.nomsg?'checked':''}> Es un bloqueo (Ocupado, Valoración, ATENPACE…): franja en rojo, sin mensaje ni estado</label>
     <label class="tog"><input type="checkbox" id="par" ${p.archived?'checked':''}> Archivado (ya no viene)</label>
     <div class="row" style="margin-top:12px"><button class="del" data-del="1">Borrar</button><button class="p" data-ok="1">Guardar</button></div>
     ${(() => { const y = pm.getFullYear(), c = MN.map((_,m) => S.appts.filter(a => a.pid===id && a.st==='si' && a.date.startsWith(`${y}-${pad(m+1)}`)).length), mx = Math.max(1,...c);
-      return c.some(Boolean) ? `<h2 class="sec">Sesiones en ${y}: ${c.reduce((a,b)=>a+b,0)}</h2><div class="list">${c.map((n,m)=>`<div class="it" style="cursor:default;padding:6px 0"><span style="text-transform:capitalize;width:7em;flex:none">${MN[m]}</span><span style="flex:1"><span class="bar" style="display:block;margin:0;width:${n/mx*100}%;${n?'':'opacity:0'}"></span></span><b style="width:2em;text-align:right">${n}</b></div>`).join('')}</div>` : ''; })()}
+      return c.some(Boolean) ? `<h2 class="sec">Sesiones en ${y}: ${c.reduce((a,b)=>a+b,0)}${p.nomsg?'':' · '+eur0(c.reduce((a,b)=>a+b,0)*fee(p))}</h2><div class="list">${c.map((n,m)=>`<div class="it" style="cursor:default;padding:6px 0"><span style="text-transform:capitalize;width:7em;flex:none">${MN[m]}</span><span style="flex:1"><span class="bar" style="display:block;margin:0;width:${n/mx*100}%;${n?'':'opacity:0'}"></span></span><b style="width:2em;text-align:right">${n}</b>${p.nomsg?'':`<span class="note" style="width:4.5em;text-align:right;font-variant-numeric:tabular-nums">${n?eur0(n*fee(p)):''}</span>`}</div>`).join('')}</div>` : ''; })()}
     `, sh => {
     sh.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
       if (b.dataset.ok){ const nm = sh.querySelector('#pn').value.trim(); if(!nm){ toast('Pon un nombre'); return; }
         Object.assign(p,{nino:nm, madre:sh.querySelector('#pm').value.trim(), tel:sh.querySelector('#pt').value.trim(), nac:sh.querySelector('#pb').value.trim(), cierre:sh.querySelector('#pc').value, nomsg:sh.querySelector('#pnm').checked, archived:sh.querySelector('#par').checked});
+        { const f = sh.querySelector('#pf').value.trim().replace(',','.'); if (f === '' || isNaN(+f)) delete p.fee; else p.fee = +f; }
         save(); after ? after() : close(); }
       if (b.dataset.del){ const n = S.appts.filter(a=>a.pid===id).length;
         if (n){ b.textContent = `Tiene ${n} citas: archívalo mejor`; return; }
@@ -499,6 +504,7 @@ function vAjustes(){
      <label for="g2">Saludo si escribes al paciente</label><input id="g2" value="${esc(st.greetingDirect)}">
      <label for="g3">Despedida 1</label><input id="g3" value="${esc(st.closeAbrazo)}">
      <label for="g4">Despedida 2</label><input id="g4" value="${esc(st.closeSaludo)}"></div>
+   <h2 class="sec">Precio para las familias</h2><div class="card"><label for="sfee">Precio de cada sesión (€)</label><input id="sfee" inputmode="decimal" value="${fee()}"><p class="note">Se usa para calcular lo que paga cada paciente en la pestaña Pacientes.</p></div>
    <h2 class="sec">Tarifa normal</h2><div class="card"><div class="row">
      <div><label for="s1">€ por sesión</label><input id="s1" type="number" step="0.01" inputmode="decimal" value="${st.salary.rate}"></div>
      <div><label for="s2">Se descuenta</label><input id="s2" type="number" step="0.01" inputmode="decimal" value="${st.salary.discount}"></div></div><div class="row">
@@ -560,7 +566,7 @@ document.addEventListener('click', e => {
       st.days = [...document.querySelectorAll('[data-wd]')].filter(x=>x.checked).map(x=>+x.dataset.wd);
       st.dayHours = {}; [1,2,3,4,5,6].forEach(i => { const h = parseHours(g('shr'+i)); if (h.length && h.join() !== st.hours.join()) st.dayHours[i] = h; });
       st.greeting=g('g1').trim()||'Buenos días'; st.greetingDirect=g('g2').trim()||'Hola'; st.closeAbrazo=g('g3').trim(); st.closeSaludo=g('g4').trim();
-      const v=i=>parseFloat(g(i).replace(',','.'))||0; st.salary={rate:v('s1'),discount:v('s2'),min:v('s3'),extraBase:v('s4')};
+      const v=i=>parseFloat(g(i).replace(',','.'))||0; st.salary={rate:v('s1'),discount:v('s2'),min:v('s3'),extraBase:v('s4')}; st.fee=v('sfee')||55;
       save(); render(); toast('Ajustes guardados'); return; }
     case 'addmark': { const a=$('f1').value, z=$('f2').value||a, t=$('f3').value; if(!a){ toast('Elige la fecha'); return; }
       for (let d=pd(a); d<=pd(z); d=addD(d,1)){ const k=ymd(d); const arr=S.marks[k]||[]; if(!arr.includes(t)) arr.push(t); S.marks[k]=arr; }
