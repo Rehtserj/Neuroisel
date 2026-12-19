@@ -110,6 +110,8 @@ dialog::backdrop{background:rgba(10,12,25,.5)}
 .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#151826;color:#fff;padding:10px 16px;border-radius:12px;z-index:20;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 h2.sec{font-size:17px;margin:18px 4px 8px}
+@keyframes sl{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}@keyframes sr{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+main.sl{animation:sl .22s ease-out}main.sr{animation:sr .22s ease-out}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -153,7 +155,9 @@ let S, storageOk = true;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { storageOk = false; }
 const fresh = !S;
 if (!S) S = JSON.parse(JSON.stringify(SEED));
-S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {};
+function migrate(){ S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {}; S.settings.dayHours ??= {};
+  if (S.v < 2){ const h = (S.settings.hours||[]).filter(x => x !== '16:00'); if (h.length) { S.settings.dayHours[3] = h; S.settings.dayHours[4] = [...h]; } S.v = 2; } }
+migrate();
 const idb = () => new Promise((ok,ko) => { try { const r = indexedDB.open('neuroisel',1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = ko; } catch(e){ ko(e); } });
 const idbPut = v => idb().then(db => { const tx = db.transaction('kv','readwrite'); tx.objectStore('kv').put(v, KEY); }).catch(()=>{});
 const idbGet = () => idb().then(db => new Promise(ok => { const r = db.transaction('kv').objectStore('kv').get(KEY); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); })).catch(()=>null);
@@ -169,8 +173,9 @@ let patQ = '', sortMode = false, sel = null, pm = new Date(today.getFullYear(), 
 const byOrd = (a,b) => (a.archived-b.archived) || ((a.order??9999)-(b.order??9999)) || a.nino.localeCompare(b.nino,'es');
 
 const P = id => S.patients.find(p => p.id === id);
+const defH = wd => S.settings.dayHours?.[wd]?.length ? S.settings.dayHours[wd] : S.settings.hours;
 const dayInfo = ds => { const c = S.dayCfg[ds]; const wd = pd(ds).getDay();
-  return c ? {on:c.on, hours:c.hours?.length?c.hours:S.settings.hours} : {on:S.settings.days.includes(wd), hours:S.settings.hours}; };
+  return c ? {on:c.on, hours:c.hours?.length?c.hours:defH(wd)} : {on:S.settings.days.includes(wd), hours:defH(wd)}; };
 const apptsOn = ds => S.appts.filter(a => a.date === ds);
 const marksOn = ds => S.marks[ds] || [];
 const salFor = ym => ({...S.settings.salary, ...(S.salaryMonths[ym]||{})});
@@ -302,8 +307,8 @@ function editDay(ds){
       if (b.dataset.reset){ const old = slotsOf(ds); delete S.dayCfg[ds]; remapDay(ds, old); save(); close(); }
       if (b.dataset.ok){
         const on = sh.querySelector('#don').checked, hrs = parseHours(sh.querySelector('#dhr').value);
-        const def = S.settings.days.includes(d.getDay()) === on && hrs.join() === S.settings.hours.join();
-        const old = slotsOf(ds); if (def) delete S.dayCfg[ds]; else S.dayCfg[ds] = {on, hours:hrs.length?hrs:S.settings.hours}; remapDay(ds, old);
+        const def = S.settings.days.includes(d.getDay()) === on && hrs.join() === defH(d.getDay()).join();
+        const old = slotsOf(ds); if (def) delete S.dayCfg[ds]; else S.dayCfg[ds] = {on, hours:hrs.length?hrs:defH(d.getDay())}; remapDay(ds, old);
         const m = [...sh.querySelectorAll('[data-mk]')].filter(x=>x.checked).map(x=>x.dataset.mk);
         if (m.length) S.marks[ds]=m; else delete S.marks[ds];
         save(); close();
@@ -319,8 +324,8 @@ function weekCfg(){
       if (b.dataset.x) close();
       if (b.dataset.ok){
         sh.querySelectorAll('[data-on]').forEach(cb => { const ds=cb.dataset.on, on=cb.checked, hrs=parseHours(sh.querySelector(`[data-hr="${ds}"]`).value);
-          const def = S.settings.days.includes(pd(ds).getDay())===on && (hrs.join()===S.settings.hours.join() || !hrs.length);
-          const old = slotsOf(ds); if (def) delete S.dayCfg[ds]; else S.dayCfg[ds]={on,hours:hrs.length?hrs:S.settings.hours}; remapDay(ds, old); });
+          const def = S.settings.days.includes(pd(ds).getDay())===on && (hrs.join()===defH(pd(ds).getDay()).join() || !hrs.length);
+          const old = slotsOf(ds); if (def) delete S.dayCfg[ds]; else S.dayCfg[ds]={on,hours:hrs.length?hrs:defH(pd(ds).getDay())}; remapDay(ds, old); });
         save(); close();
       }
     });
@@ -486,7 +491,7 @@ function vAjustes(){
   const mkList = Object.keys(S.marks).filter(d=>d>=ymd(addD(today,-31))).sort();
   return `<h2 class="sec">Horario normal</h2><div class="card">
      <label>Días que trabajas</label><div class="row">${[1,2,3,4,5,6].map(i=>`<label class="tog" style="flex:0 0 auto;margin-right:8px"><input type="checkbox" data-wd="${i}" ${st.days.includes(i)?'checked':''}> ${DS[i]}</label>`).join('')}</div>
-     <label for="shr">Horas de las sesiones</label><input id="shr" value="${esc(st.hours.join(', '))}">
+     ${[1,2,3,4,5,6].map(i=>`<div data-hrow="${i}" ${st.days.includes(i)?'':'hidden'}><label for="shr${i}">Horas del ${DN[i]}</label><input id="shr${i}" value="${esc(defH(i).join(', '))}"></div>`).join('')}
      <p class="note">Por ejemplo: 16:00, 17:00, 18:00, 19:00. Para cambiar solo un día o una semana, hazlo desde la pestaña Semana.</p></div>
    <h2 class="sec">Textos del mensaje</h2><div class="card">
      <label for="g1">Saludo a la familia</label><input id="g1" value="${esc(st.greeting)}">
@@ -552,7 +557,7 @@ document.addEventListener('click', e => {
     case 'newpat': { const p={id:uid(),nino:'',madre:'',tel:'',cierre:'abrazo',nomsg:false,order:S.patients.length}; S.patients.push(p); return editPatient(p.id, () => close()); }
     case 'saveset': { const st=S.settings, g=i=>$(i).value;
       st.days = [...document.querySelectorAll('[data-wd]')].filter(x=>x.checked).map(x=>+x.dataset.wd);
-      const hrs = parseHours(g('shr')); if (hrs.length) st.hours = hrs;
+      st.dayHours = {}; [1,2,3,4,5,6].forEach(i => { const h = parseHours(g('shr'+i)); if (h.length && h.join() !== st.hours.join()) st.dayHours[i] = h; });
       st.greeting=g('g1').trim()||'Buenos días'; st.greetingDirect=g('g2').trim()||'Hola'; st.closeAbrazo=g('g3').trim(); st.closeSaludo=g('g4').trim();
       const v=i=>parseFloat(g(i).replace(',','.'))||0; st.salary={rate:v('s1'),discount:v('s2'),min:v('s3'),extraBase:v('s4')};
       save(); render(); toast('Ajustes guardados'); return; }
@@ -571,12 +576,18 @@ for (const ev of ['pointerup','pointercancel']) document.addEventListener(ev, ()
 document.addEventListener('pointermove', e => { if (Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y) > 10) clearTimeout(lp.t); });
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-pat]')) e.preventDefault(); });
 document.addEventListener('change', e => {
-  if (e.target.id==='imp' && e.target.files[0]){ e.target.files[0].text().then(t => { try { const d=JSON.parse(t); if(!d.patients||!d.appts) throw 0; S=d; save(); render(); toast('Copia recuperada'); } catch(_){ toast('Ese archivo no es una copia válida'); } }); }
+  if (e.target.dataset?.wd){ const r=document.querySelector(`[data-hrow="${e.target.dataset.wd}"]`); if (r) r.hidden=!e.target.checked; }
+  if (e.target.id==='imp' && e.target.files[0]){ e.target.files[0].text().then(t => { try { const d=JSON.parse(t); if(!d.patients||!d.appts) throw 0; S=d; migrate(); save(); render(); toast('Copia recuperada'); } catch(_){ toast('Ese archivo no es una copia válida'); } }); }
 });
 document.addEventListener('input', e => { if (e.target.id==='patq'){ patQ=e.target.value; const pos=e.target.selectionStart; render(); const q=$('patq'); q.focus(); q.setSelectionRange(pos,pos); } });
 
 render();
-if (fresh) idbGet().then(j => { try { const d = j && JSON.parse(j); if (d?.patients?.length) { S = d; render(); } } catch(e){} save(); });
+// deslizar para cambiar de semana
+const sw = {x:0,y:0,t:0,on:false};
+$('main').addEventListener('touchstart', e => { if (view!=='semana' || e.touches.length!==1 || sortMode) { sw.on=false; return; } const t=e.touches[0]; sw.x=t.clientX; sw.y=t.clientY; sw.t=Date.now(); sw.on=true; }, {passive:true});
+$('main').addEventListener('touchend', e => { if (!sw.on || view!=='semana') return; sw.on=false; const t=e.changedTouches[0], dx=t.clientX-sw.x, dy=t.clientY-sw.y;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 1.8*Math.abs(dy) && Date.now()-sw.t < 700){ wk = addD(wk, dx<0 ? 7 : -7); render(); const m=$('main'); m.classList.remove('sl','sr'); void m.offsetWidth; m.classList.add(dx<0?'sl':'sr'); } }, {passive:true});
+if (fresh) idbGet().then(j => { try { const d = j && JSON.parse(j); if (d?.patients?.length) { S = d; migrate(); render(); } } catch(e){} save(); });
 if ('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
