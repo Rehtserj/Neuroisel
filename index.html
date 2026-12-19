@@ -469,9 +469,10 @@ function editPatient(id, after){
     <label for="pc">Despedida del mensaje</label><select id="pc"><option value="abrazo" ${p.cierre!=='saludo'?'selected':''}>${esc(S.settings.closeAbrazo)}</option><option value="saludo" ${p.cierre==='saludo'?'selected':''}>${esc(S.settings.closeSaludo)}</option></select>
     <label class="tog"><input type="checkbox" id="pnm" ${p.nomsg?'checked':''}> Es un bloqueo (Ocupado, Valoración, ATENPACE…): franja en rojo, sin mensaje ni estado</label>
     <label class="tog"><input type="checkbox" id="par" ${p.archived?'checked':''}> Archivado (ya no viene)</label>
+    <div class="row" style="margin-top:12px"><button class="del" data-del="1">Borrar</button><button class="p" data-ok="1">Guardar</button></div>
     ${(() => { const y = pm.getFullYear(), c = MN.map((_,m) => S.appts.filter(a => a.pid===id && a.st==='si' && a.date.startsWith(`${y}-${pad(m+1)}`)).length), mx = Math.max(1,...c);
       return c.some(Boolean) ? `<h2 class="sec">Sesiones en ${y}: ${c.reduce((a,b)=>a+b,0)}</h2><div class="list">${c.map((n,m)=>`<div class="it" style="cursor:default;padding:6px 0"><span style="text-transform:capitalize;width:7em;flex:none">${MN[m]}</span><span style="flex:1"><span class="bar" style="display:block;margin:0;width:${n/mx*100}%;${n?'':'opacity:0'}"></span></span><b style="width:2em;text-align:right">${n}</b></div>`).join('')}</div>` : ''; })()}
-    <div class="row" style="margin-top:12px"><button class="del" data-del="1">Borrar</button><button class="p" data-ok="1">Guardar</button></div>`, sh => {
+    `, sh => {
     sh.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
       if (b.dataset.ok){ const nm = sh.querySelector('#pn').value.trim(); if(!nm){ toast('Pon un nombre'); return; }
         Object.assign(p,{nino:nm, madre:sh.querySelector('#pm').value.trim(), tel:sh.querySelector('#pt').value.trim(), nac:sh.querySelector('#pb').value.trim(), cierre:sh.querySelector('#pc').value, nomsg:sh.querySelector('#pnm').checked, archived:sh.querySelector('#par').checked});
