@@ -202,7 +202,7 @@ async function copy(t){ try { await navigator.clipboard.writeText(t); toast('Cop
 
 // ---------- diálogo ----------
 const dlg = $('dlg');
-function sheet(html, bind){ const o = $('sh'), n = o.cloneNode(false); o.replaceWith(n); n.innerHTML = html; if (!dlg.open) dlg.showModal(); bind && bind(n); }
+function sheet(html, bind){ const o = $('sh'), n = o.cloneNode(false); o.replaceWith(n); n.innerHTML = html; n.tabIndex = -1; n.setAttribute('autofocus',''); if (!dlg.open) dlg.showModal(); else n.focus({preventScroll:true}); bind && bind(n); }
 function close(){ dlg.close(); render(); }
 dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
 dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
