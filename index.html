@@ -61,12 +61,13 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .chip{font-size:13px;padding:3px 9px;border-radius:999px;color:#fff;font-weight:600}
 .m-fiesta{background:var(--fiesta)}.m-colegio{background:var(--colegio)}.m-curso{background:var(--curso)}.m-vacaciones{background:var(--vacaciones)}
 .slot{display:flex;align-items:center;gap:8px;padding:2px 0;min-height:40px;border-top:1px solid var(--line);cursor:pointer}
-.slot:first-of-type{border-top:0}
+.slot:not(.slot ~ .slot){border-top:0}
 .hr{width:74px;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;flex:none}
 .who{flex:1}
 .who b{display:block}
 .who small{color:var(--mute)}
 .empty{color:var(--mute)}
+button.addslot{width:100%;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:2px 0;min-height:40px;font:inherit;color:inherit;text-align:left;margin:0}
 .mb{flex:none;width:42px;min-height:36px;padding:0;display:grid;place-items:center;border-radius:12px;color:var(--pri);position:relative}
 :root[data-theme=dark] .mb{color:#9fd67e}
 .mb svg{width:22px;height:22px}
@@ -243,7 +244,7 @@ function vSemana(){
       <div class="dh"><h2>${DN[d.getDay()]} ${d.getDate()}${ds===ymd(today)?' · hoy':''}</h2><button class="s" data-day="${ds}">Editar día</button></div>
       ${mk.length?`<div class="chips" style="margin-bottom:6px">${mk.map(m=>`<span class="chip m-${m}">${MARKS[m]}</span>`).join('')}</div>`:''}
       ${times.map(t => { const as = ap.filter(a=>a.time===t).slice(-1);
-         if (!as.length) return `<div class="slot" data-add="${ds}|${t}"><span class="hr">${hTxt(t)}</span><span class="who empty">+ Añadir</span></div>`;
+         if (!as.length) return `<button type="button" class="slot addslot" data-add="${ds}|${t}"><span class="hr">${hTxt(t)}</span><span class="who empty">+ Añadir</span></button>`;
          return as.map(a => { const p = P(a.pid)||{nino:'?'}; if (p.nomsg) return `<div class="slot blk" data-ap="${a.id}"><span class="hr">${hTxt(t)}</span><span class="who"><b>${esc(p.nino)}</b></span></div>`;
            return `<div class="slot" data-ap="${a.id}"><span class="hr">${hTxt(t)}</span><span class="who"><b>${esc(p.nino)}</b></span>${STL[a.st]?`<span class="st st-${a.st}">${STL[a.st]}</span>`:''}${p.nomsg||a.st==='no'?'':`<button class="mb" data-msg="${a.pid}" aria-label="Mensaje para ${esc(p.nino)}"><svg viewBox="0 0 24 24">${IC.mensajes}</svg></button>`}</div>`; }).join('');
       }).join('')}
