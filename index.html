@@ -49,7 +49,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 auto}
 .seg.st button{min-height:38px;padding:6px 4px;font-size:.95rem}
-.row.pair input,.row.pair select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}.row.pair input[type=date],.row.pair input[type=time]{display:block;text-align:left}
+.row.pair input,.row.pair select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.row.pair input{-webkit-appearance:none;appearance:none}.row.pair input[type=date],.row.pair input[type=time]{display:block;text-align:left}
 .row.pair{flex-wrap:nowrap;align-items:flex-start}.row.pair>div{flex:1 1 0;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .day{padding:6px 10px}
@@ -165,7 +165,7 @@ let S, storageOk = true;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e) { storageOk = false; }
 const fresh = !S;
 if (!S) S = JSON.parse(JSON.stringify(SEED));
-function migrate(){ S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {}; S.settings.dayHours ??= {};
+function migrate(){ S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {}; S.settings.dayHours ??= {}; S.reports ??= [];
   if (S.v < 2){ const h = (S.settings.hours||[]).filter(x => x !== '16:00'); if (h.length) { S.settings.dayHours[3] = h; S.settings.dayHours[4] = [...h]; } S.v = 2; }
   if (S.v < 3){ (S.patients||[]).forEach(p => { if (p.w === 0.5 && p.fee == null) p.fee = 25; }); S.v = 3; }
   if (S.v < 4){ const t = new Date(), t0 = new Date(t.getTime() - 84*864e5), z = d => d.toISOString().slice(0,10), a0 = z(t0), a1 = z(t);
@@ -196,6 +196,9 @@ const marksOn = ds => S.marks[ds] || [];
 const fee = p => (p && p.fee != null && p.fee !== '') ? +p.fee : (S.settings.fee ?? 55);
 const eur0 = n => n.toLocaleString('es-ES',{maximumFractionDigits:2}) + ' €';
 const exS = (p, ym) => +(p?.extra?.[ym] || 0);
+const pendRep = () => (S.reports||[]).filter(r => !r.done && P(r.pid));
+const repDate = r => r.due ? `${pd(r.due).getDate()} ${MN[pd(r.due).getMonth()].slice(0,3)}` : 'sin fecha';
+const repLate = r => r.due && r.due <= ymd(addD(new Date(new Date().setHours(0,0,0,0)), 3));
 const salFor = ym => ({...S.settings.salary, ...(S.salaryMonths[ym]||{})});
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>e.classList.remove('on'),1800); }
@@ -219,7 +222,7 @@ const IC = {
 const TABS = [['semana','Semana'],['sueldo','Sueldo'],['pacientes','Pacientes'],['ajustes','Ajustes']];
 const needBk = () => S.patients.length > 0 && (!S.lastBackup || (today - pd(S.lastBackup)) / 864e5 >= 30);
 const dot = '<span class="dot" aria-label="Toca hacer copia"></span>';
-function renderTabs(){ $('tabs').innerHTML = TABS.map(([k,l]) => `<button data-tab="${k}" aria-current="${view===k}" style="position:relative"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}${k==='ajustes'&&needBk()?dot:''}</button>`).join(''); }
+function renderTabs(){ $('tabs').innerHTML = TABS.map(([k,l]) => `<button data-tab="${k}" aria-current="${view===k}" style="position:relative"><svg viewBox="0 0 24 24">${IC[k]}</svg>${l}${k==='ajustes'&&needBk()?dot:''}${k==='pacientes'&&pendRep().length?'<span class="dot" style="background:#f0a020"></span>':''}</button>`).join(''); }
 
 function weekLabel(w){ const e = addD(w,6); return w.getMonth()===e.getMonth() ? `${w.getDate()} – ${e.getDate()} ${MN[e.getMonth()]}` : `${w.getDate()} ${MN[w.getMonth()].slice(0,3)} – ${e.getDate()} ${MN[e.getMonth()].slice(0,3)}`; }
 function navBar(label, id){ label = label + (wk.getFullYear()!==today.getFullYear() ? ' ' + wk.getFullYear() : ''); return `<button class="s" data-nav="${id}" data-d="-1" aria-label="Semana anterior">‹</button><span class="t">${label}</span><button class="s ${ymd(wk)===ymd(today.getDay()===0?addD(monday(today),7):monday(today))?'':'off'}" data-nav="${id}" data-d="0">Hoy</button><button class="s" data-nav="${id}" data-d="1" aria-label="Semana siguiente">›</button>`; }
@@ -484,8 +487,10 @@ function vPacientes(){
     return `<div class="row" style="margin-bottom:12px"><p class="note" style="flex:1">Mueve cada paciente con las flechas. Este orden se usa aquí y al elegir paciente para una cita.</p><button class="p" data-act="sortoff" style="flex:none">Listo</button></div>
     <div class="card list">${act.map((p,i)=>`<div class="it" style="cursor:default"><span><b>${esc(p.nino)}</b>${p.madre?`<br><small class="note">${esc(p.madre)}</small>`:''}</span><span class="row" style="flex:none;gap:6px"><button class="s" data-mv="${p.id}" data-d="-1" aria-label="Subir" ${i?'':'disabled'}>↑</button><button class="s" data-mv="${p.id}" data-d="1" aria-label="Bajar" ${i<act.length-1?'':'disabled'}>↓</button></span></div>`).join('')}</div>`; }
   const selBar = sel ? `<div class="card row" style="position:sticky;top:0;z-index:3;align-items:center"><b style="flex:1 0 100%">${sel.size} seleccionados</b><button class="s" data-act="selarch" ${sel.size?'':'disabled'}>Archivar</button><button class="s" data-act="selunarch" ${sel.size?'':'disabled'}>Desarchivar</button><button class="s" data-act="seloff">Cancelar</button></div>` : '';
-  return selBar + `<div class="row" style="margin-bottom:12px"><input id="patq" placeholder="Buscar" value="${esc(patQ)}" autocomplete="off"><button data-act="sorton" style="flex:none">Ordenar</button><button class="p" data-act="newpat" style="flex:none">+ Nuevo</button></div>
-   <div class="card list">${ps.map(p=>`<div class="it" data-pat="${p.id}" style="${p.archived?'opacity:.5;':''}${sel?.has(p.id)?'background:var(--pri2);margin:0 -12px;padding-inline:12px;':''}">${sel?`<input type="checkbox" tabindex="-1" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px;min-height:0;flex:none;pointer-events:none">`:''}<span style="flex:1"><b>${esc(p.nino)}</b>${age(p.nac)!==null?` <span class="note">(${age(p.nac)})</span>`:''}<br><small class="note">${esc(p.madre||'')}${p.nomsg?' · sin mensaje':''}${p.cierre==='saludo'?' · “Un saludo”':''}${p.archived?' · archivado':''}</small></span><span style="text-align:right;flex:none;font-variant-numeric:tabular-nums"><b style="${cnt[p.id]||exS(p,ym)?'':'color:var(--mute);font-weight:400'}">${cnt[p.id]||0}${exS(p,ym)?`+${exS(p,ym)}`:''}</b>${!p.nomsg&&((cnt[p.id]||0)+exS(p,ym))?`<br><small class="note">${eur0(((cnt[p.id]||0)+exS(p,ym))*fee(p))}</small>`:''}</span>${p.nomsg||sel?'':`<button class="s fxp" data-fxp="${p.id}" aria-label="Sumar una sesión con tu compañero">+</button>`}</div>`).join('')||'<p class="note">Sin resultados.</p>'}</div>`;
+  const pr = pendRep().sort((a,b) => (a.due||'9999').localeCompare(b.due||'9999'));
+  const repBox = pr.length && !sel ? `<div class="card" style="padding:6px 12px;margin-bottom:12px"><small class="note">Informes pendientes</small>${pr.map(r => `<div class="row" style="flex-wrap:nowrap;padding:4px 0"><span data-pat="${r.pid}" style="flex:1;cursor:pointer"><b>${esc(P(r.pid).nino)}</b> <small class="note" style="${repLate(r)?'color:#c47a00;font-weight:600':''}">${repDate(r)}${r.note?' · '+esc(r.note):''}</small></span><button class="s" data-repdone="${r.id}" aria-label="Marcar hecho" style="flex:none;min-height:32px;padding:0 10px;font-size:.85rem">Hecho</button></div>`).join('')}</div>` : '';
+  return selBar + repBox + `<div class="row" style="margin-bottom:12px"><input id="patq" placeholder="Buscar" value="${esc(patQ)}" autocomplete="off"><button data-act="sorton" style="flex:none">Ordenar</button><button class="p" data-act="newpat" style="flex:none">+ Nuevo</button></div>
+   <div class="card list">${ps.map(p=>`<div class="it" data-pat="${p.id}" style="${p.archived?'opacity:.5;':''}${sel?.has(p.id)?'background:var(--pri2);margin:0 -12px;padding-inline:12px;':''}">${sel?`<input type="checkbox" tabindex="-1" ${sel.has(p.id)?'checked':''} style="width:22px;height:22px;min-height:0;flex:none;pointer-events:none">`:''}<span style="flex:1"><b>${esc(p.nino)}</b>${age(p.nac)!==null?` <span class="note">(${age(p.nac)})</span>`:''}<br><small class="note">${esc(p.madre||'')}${p.nomsg?' · sin mensaje':''}${p.cierre==='saludo'?' · “Un saludo”':''}${p.archived?' · archivado':''}${pendRep().some(r=>r.pid===p.id)?' · <span style="color:#c47a00">informe</span>':''}</small></span><span style="text-align:right;flex:none;font-variant-numeric:tabular-nums"><b style="${cnt[p.id]||exS(p,ym)?'':'color:var(--mute);font-weight:400'}">${cnt[p.id]||0}${exS(p,ym)?`+${exS(p,ym)}`:''}</b>${!p.nomsg&&((cnt[p.id]||0)+exS(p,ym))?`<br><small class="note">${eur0(((cnt[p.id]||0)+exS(p,ym))*fee(p))}</small>`:''}</span>${p.nomsg||sel?'':`<button class="s fxp" data-fxp="${p.id}" aria-label="Sumar una sesión con tu compañero">+</button>`}</div>`).join('')||'<p class="note">Sin resultados.</p>'}</div>`;
 }
 function editPatient(id, after){
   const p = P(id); const pym = `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`; let fx = exS(p, pym);
@@ -493,6 +498,7 @@ function editPatient(id, after){
     <div class="row pair"><div><label for="pn">Niño/a</label><input id="pn" value="${esc(p.nino)}"></div><div><label for="pm">Madre/padre</label><input id="pm" value="${esc(p.madre)}" placeholder="Vacío = directo"></div></div>
     <div class="row pair"><div><label for="pb">Nacimiento</label><input id="pb" value="${esc(p.nac||'')}" placeholder="2019" inputmode="numeric"></div><div><label for="pt">WhatsApp</label><input id="pt" type="tel" inputmode="tel" value="${esc(p.tel)}" placeholder="600 123 456"></div></div>
     <div class="row pair"><div><label for="pc">Despedida</label><select id="pc"><option value="abrazo" ${p.cierre!=='saludo'?'selected':''}>${esc(S.settings.closeAbrazo.split(',')[0].replace(/\.$/,''))}</option><option value="saludo" ${p.cierre==='saludo'?'selected':''}>${esc(S.settings.closeSaludo.split(',')[0].replace(/\.$/,''))}</option></select></div><div><label for="pf">Precio (€)</label><input id="pf" inputmode="decimal" value="${p.fee ?? ''}" placeholder="${S.settings.fee ?? 55} €"></div></div>
+    ${p.nomsg?'':`<label>Informes pendientes</label><div id="reps">${pendRep().filter(r=>r.pid===id).map(r=>`<div class="row" style="flex-wrap:nowrap;padding:2px 0"><span style="flex:1">${repDate(r)}${r.note?' · '+esc(r.note):''}</span><button class="s" data-rdone="${r.id}" style="flex:none;min-height:32px;padding:0 10px;font-size:.85rem">Hecho</button></div>`).join('')}</div><button type="button" data-addrep="1" style="background:none;border:0;padding:2px 0;min-height:0;width:auto;color:var(--pri);font-weight:600;font-size:.9rem">+ informe</button>`}
     ${p.nomsg?'':`<label>Hora habitual</label>${((p.hab||[]).length ? p.hab : ['']).map(k => { const [w,t] = k ? k.split('|') : ['','']; return `<div class="row hab" style="flex-wrap:nowrap;margin-bottom:6px"><select data-hw style="flex:1"><option value="">—</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}" ${String(i)===w?'selected':''}>${DN[i]}</option>`).join('')}</select><input data-ht type="time" step="300" value="${t}" style="flex:1"></div>`; }).join('')}<button type="button" data-addhab="1" style="background:none;border:0;padding:2px 0;min-height:0;width:auto;color:var(--pri);font-weight:600;font-size:.9rem">+ otro día</button>`}
 
     ${p.nomsg||!fx?'':`<div class="row" id="fxrow" style="align-items:center;flex-wrap:nowrap;margin-top:10px"><span style="flex:1">Con tu compañero en ${MN[pm.getMonth()]}: <b id="fxn">${fx}</b></span><button class="s" data-fx="-1" aria-label="Quitar una" style="flex:none;width:48px">−</button></div>`}
@@ -503,12 +509,15 @@ function editPatient(id, after){
       return (c.some(Boolean)||x.some(Boolean)) ? `<h2 class="sec">Sesiones en ${y}: ${c.reduce((a,b)=>a+b,0)}${p.nomsg?'':' · '+eur0((c.reduce((a,b)=>a+b,0)+x.reduce((a,b)=>a+b,0))*fee(p))}</h2><div class="list">${c.map((n,m)=>`<div class="it" style="cursor:default;padding:6px 0"><span style="text-transform:capitalize;width:7em;flex:none">${MN[m]}</span><span style="flex:1"><span class="bar" style="display:block;margin:0;width:${n/mx*100}%;${n?'':'opacity:0'}"></span></span><b style="width:3.2em;text-align:right">${n}${x[m]?`<small class="note">+${x[m]}</small>`:''}</b>${p.nomsg?'':`<span class="note" style="width:4.5em;text-align:right;font-variant-numeric:tabular-nums">${n+x[m]?eur0((n+x[m])*fee(p)):''}</span>`}</div>`).join('')}</div>` : ''; })()}
     `, sh => {
     sh.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+      if (b.dataset.addrep){ const r = document.createElement('div'); r.className = 'row pair newrep'; r.innerHTML = '<div><input type="date" data-rd aria-label="Fecha (opcional)"></div><div><input data-rn placeholder="Nota (opcional)"></div>'; b.before(r); return; }
+      if (b.dataset.rdone){ const r = S.reports.find(x => x.id===b.dataset.rdone); if (r){ r.done = true; save(); } b.closest('.row').remove(); return; }
       if (b.dataset.addhab){ const r = sh.querySelectorAll('.hab'), n = r[r.length-1].cloneNode(true); n.querySelector('[data-hw]').value=''; n.querySelector('[data-ht]').value=''; b.before(n); return; }
       if (b.dataset.fx){ fx = Math.max(0, fx + +b.dataset.fx); sh.querySelector('#fxn').textContent = fx; if (!fx) sh.querySelector('#fxrow').remove(); return; }
       if (b.dataset.ok){ const nm = sh.querySelector('#pn').value.trim(); if(!nm){ toast('Pon un nombre'); return; }
         Object.assign(p,{nino:nm, madre:sh.querySelector('#pm').value.trim(), tel:sh.querySelector('#pt').value.trim(), nac:sh.querySelector('#pb').value.trim(), cierre:sh.querySelector('#pc').value, nomsg:sh.querySelector('#pnm').checked, archived:sh.querySelector('#par').checked});
         { const f = sh.querySelector('#pf').value.trim().replace(',','.'); if (f === '' || isNaN(+f)) delete p.fee; else p.fee = +f; }
         if (sh.querySelector('.hab')){ const h = [...sh.querySelectorAll('.hab')].map(r => { const w = r.querySelector('[data-hw]').value, t = normH(r.querySelector('[data-ht]').value); return w && t ? w+'|'+t : ''; }).filter(Boolean); if (h.length) p.hab = [...new Set(h)].sort(); else delete p.hab; }
+        sh.querySelectorAll('.newrep').forEach(r => S.reports.push({id:uid(), pid:p.id, due:r.querySelector('[data-rd]').value||'', note:r.querySelector('[data-rn]').value.trim(), done:false}));
         p.extra ??= {}; if (fx) p.extra[pym] = fx; else delete p.extra[pym];
         save(); after ? after() : close(); }
       if (b.dataset.del){ const n = S.appts.filter(a=>a.pid===id).length;
@@ -571,9 +580,10 @@ function render(){ renderTabs(); $('main').innerHTML = VIEWS[view](); }
 
 document.addEventListener('click', e => {
   if (dlg.open && dlg.contains(e.target)) return;
-  const b = e.target.closest('[data-fxp],[data-aj],[data-msg],[data-tab],[data-nav],[data-yr],[data-add],[data-ap],[data-day],[data-act],[data-copy],[data-month],[data-pat],[data-rmk],[data-go],[data-mv],[data-pm]');
+  const b = e.target.closest('[data-repdone],[data-fxp],[data-aj],[data-msg],[data-tab],[data-nav],[data-yr],[data-add],[data-ap],[data-day],[data-act],[data-copy],[data-month],[data-pat],[data-rmk],[data-go],[data-mv],[data-pm]');
   if (!b) return; const ds = b.dataset;
   if (ds.msg) return msgSheet(ds.msg);
+  if (ds.repdone){ const r = S.reports.find(x => x.id===ds.repdone); if (r){ r.done = true; save(); render(); toast('Informe hecho'); } return; }
   if (ds.fxp){ const p = P(ds.fxp), k = `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`; p.extra ??= {}; p.extra[k] = exS(p,k) + 1; save(); render(); toast(`${p.nino}: +1 sesión con tu compañero`); return; }
   if (ds.aj !== undefined){ ajSec = ds.aj || null; render(); scrollTo(0,0); return; }
   if (ds.tab || ds.go){ view = ds.tab || ds.go; if (view==='ajustes') ajSec = null; render(); scrollTo(0,0); return; }
