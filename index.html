@@ -162,7 +162,11 @@ const fresh = !S;
 if (!S) S = JSON.parse(JSON.stringify(SEED));
 function migrate(){ S.settings ??= {}; S.sent ??= {}; S.v ??= 1; S.dayCfg ??= {}; S.marks ??= {}; S.salaryMonths ??= {}; S.settings.dayHours ??= {};
   if (S.v < 2){ const h = (S.settings.hours||[]).filter(x => x !== '16:00'); if (h.length) { S.settings.dayHours[3] = h; S.settings.dayHours[4] = [...h]; } S.v = 2; }
-  if (S.v < 3){ (S.patients||[]).forEach(p => { if (p.w === 0.5 && p.fee == null) p.fee = 25; }); S.v = 3; } }
+  if (S.v < 3){ (S.patients||[]).forEach(p => { if (p.w === 0.5 && p.fee == null) p.fee = 25; }); S.v = 3; }
+  if (S.v < 4){ const t = new Date(), t0 = new Date(t.getTime() - 84*864e5), z = d => d.toISOString().slice(0,10), a0 = z(t0), a1 = z(t);
+    (S.patients||[]).forEach(p => { if (p.hab || p.nomsg) return; const c = {};
+      (S.appts||[]).forEach(a => { if (a.pid===p.id && a.st!=='no' && a.date>=a0 && a.date<=a1){ const k = pd(a.date).getDay()+'|'+a.time; c[k]=(c[k]||0)+1; } });
+      const h = Object.entries(c).filter(([,n]) => n>=4).map(([k]) => k).sort(); if (h.length) p.hab = h; }); S.v = 4; } }
 migrate();
 const idb = () => new Promise((ok,ko) => { try { const r = indexedDB.open('neuroisel',1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = ko; } catch(e){ ko(e); } });
 const idbPut = v => idb().then(db => { const tx = db.transaction('kv','readwrite'); tx.objectStore('kv').put(v, KEY); }).catch(()=>{});
@@ -365,6 +369,14 @@ function msgFor(p, items){
   if (p.madre) return `${st.greeting} ${p.madre}, te confirmo ${n?'las citas':'la cita'} de ${p.nino} de esta semana. ${listTxt(items)} ${fin}`;
   return `${st.greetingDirect} ${p.nino}! Te confirmo ${n?'las citas':'la cita'} de esta semana. ${listTxt(items)} ${fin}`;
 }
+const habTxt = p => (p.hab||[]).map(k => { const [w,t] = k.split('|'); return `${DN[+w]} ${hTxt(t)}`; }).join(', ');
+const isChange = (p, items) => !!p.hab?.length && items.some(a => !p.hab.includes(pd(a.date).getDay()+'|'+a.time));
+function msgChange(p, items){
+  const st = S.settings, l = listTxt(items).replace(/^El /,'el ').replace(/\.$/,'');
+  const fin = p.cierre==='saludo' ? 'un saludo' : 'un abrazo';
+  if (p.madre) return `${st.greeting} ${p.madre}, ¿os importaría venir esta semana ${l}? Ya me decís, ${fin}.`;
+  return `${st.greetingDirect} ${p.nino}, ¿te importaría venir esta semana ${l}? Ya me dices, ${fin}.`;
+}
 function weekMsgs(w){
   const a0=ymd(w), a1=ymd(addD(w,6)), by={};
   S.appts.filter(a=>a.date>=a0&&a.date<=a1&&a.st!=='no').forEach(a => (by[a.pid] ??= []).push(a));
@@ -376,13 +388,14 @@ function msgSheet(pid){
   const w0=ymd(wk), w1=ymd(addD(wk,6));
   const items = S.appts.filter(a=>a.pid===pid&&a.date>=w0&&a.date<=w1&&a.st!=='no').sort((x,y)=>(x.date+x.time).localeCompare(y.date+y.time));
   if (!items.length) return;
-  const txt = msgFor(p, items), sent = !!(S.sent[w0]||{})[pid], who = p.madre||p.nino;
+  const chg = isChange(p, items); let mode = chg ? 'c' : 'n'; let txt = chg ? msgChange(p, items) : msgFor(p, items); const sent = !!(S.sent[w0]||{})[pid], who = p.madre||p.nino;
   const warn = items.filter(a => marksOn(a.date).length).map(a => `${DS[pd(a.date).getDay()]} ${pd(a.date).getDate()}: ${marksOn(a.date).map(m=>MARKS[m]).join(', ')}`);
   const waUrl = () => { const tel=(p.tel||'').replace(/\D/g,''), num = tel ? (tel.length===9?'34'+tel:tel) : ''; return `https://wa.me/${num}?text=${encodeURIComponent(txt)}`; };
   const hint = () => p.tel ? `Se abre el chat de ${who} con el mensaje ya escrito. Tú le das a enviar.` : `Sin teléfono guardado, WhatsApp te pedirá elegir el contacto. Ponlo abajo y la próxima vez se abrirá su chat directamente.`;
   sheet(`<h3>Mensaje para ${esc(who)}</h3>
     ${warn.length?`<p class="note" style="color:var(--fiesta)">Ojo: ${esc(warn.join(' · '))}</p>`:''}
-    <div class="msg">${esc(txt)}</div>
+    ${chg?`<div class="seg" style="grid-template-columns:1fr 1fr;margin-bottom:8px"><button data-mode="c" aria-pressed="true">Cambio de hora</button><button data-mode="n" aria-pressed="false">Como siempre</button></div>`:''}
+    <div class="msg" id="mtxt">${esc(txt)}</div>
     <div class="row"><button data-cp="1">Copiar</button><a id="wa" href="${waUrl()}" target="_blank" rel="noopener" style="flex:1"><button class="a" style="width:100%" tabindex="-1">Abrir en WhatsApp</button></a></div>
     ${p.tel?'':`<p class="note" id="wan">${esc(hint())}</p>
     <label for="mtel">Teléfono de ${esc(who)}</label><input id="mtel" type="tel" inputmode="tel" value="" placeholder="Ej. 600 123 456">`}
@@ -394,6 +407,7 @@ function msgSheet(pid){
     sh.querySelector('#msent').addEventListener('change', e => mark(e.target.checked));
     wa.addEventListener('click', () => mark(true));
     sh.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
+      if (b.dataset.mode){ mode = b.dataset.mode; txt = mode==='c' ? msgChange(p, items) : msgFor(p, items); sh.querySelector('#mtxt').textContent = txt; wa.href = waUrl(); sh.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x===b)); return; }
       if (b.dataset.cp){ copy(txt); mark(true); }
       if (b.dataset.x) close(); });
   });
@@ -477,6 +491,7 @@ function editPatient(id, after){
     <label for="pb">Fecha o año de nacimiento</label><input id="pb" value="${esc(p.nac||'')}" placeholder="Ej. 14/03/2019 o 2019" inputmode="numeric">
     <label for="pt">Teléfono de WhatsApp (para abrir su chat directamente)</label><input id="pt" type="tel" inputmode="tel" value="${esc(p.tel)}" placeholder="Para abrir su chat directamente">
     <label for="pc">Despedida del mensaje</label><select id="pc"><option value="abrazo" ${p.cierre!=='saludo'?'selected':''}>${esc(S.settings.closeAbrazo)}</option><option value="saludo" ${p.cierre==='saludo'?'selected':''}>${esc(S.settings.closeSaludo)}</option></select>
+    ${p.nomsg?'':`<label>Hora habitual</label>${[...(p.hab||[]), '', ''].slice(0, Math.max(2,(p.hab||[]).length+1)).map(k => { const [w,t] = k ? k.split('|') : ['','']; return `<div class="row hab" style="flex-wrap:nowrap;margin-bottom:6px"><select data-hw style="flex:1"><option value="">—</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}" ${String(i)===w?'selected':''}>${DN[i]}</option>`).join('')}</select><input data-ht type="time" step="300" value="${t}" style="flex:1"></div>`; }).join('')}<p class="note">Si una semana tiene otra hora, el mensaje le pregunta si puede venir.</p>`}
     <label for="pf">Precio por sesión (€)</label><input id="pf" inputmode="decimal" value="${p.fee ?? ''}" placeholder="${S.settings.fee ?? 55} € (el normal)">
     ${p.nomsg||!fx?'':`<div class="row" id="fxrow" style="align-items:center;flex-wrap:nowrap;margin-top:10px"><span style="flex:1">Con tu compañero en ${MN[pm.getMonth()]}: <b id="fxn">${fx}</b></span><button class="s" data-fx="-1" aria-label="Quitar una" style="flex:none;width:48px">−</button></div>`}
     <label class="tog"><input type="checkbox" id="pnm" ${p.nomsg?'checked':''}> Es un bloqueo (Ocupado, Valoración, ATENPACE…): franja en rojo, sin mensaje ni estado</label>
@@ -490,6 +505,7 @@ function editPatient(id, after){
       if (b.dataset.ok){ const nm = sh.querySelector('#pn').value.trim(); if(!nm){ toast('Pon un nombre'); return; }
         Object.assign(p,{nino:nm, madre:sh.querySelector('#pm').value.trim(), tel:sh.querySelector('#pt').value.trim(), nac:sh.querySelector('#pb').value.trim(), cierre:sh.querySelector('#pc').value, nomsg:sh.querySelector('#pnm').checked, archived:sh.querySelector('#par').checked});
         { const f = sh.querySelector('#pf').value.trim().replace(',','.'); if (f === '' || isNaN(+f)) delete p.fee; else p.fee = +f; }
+        if (sh.querySelector('.hab')){ const h = [...sh.querySelectorAll('.hab')].map(r => { const w = r.querySelector('[data-hw]').value, t = normH(r.querySelector('[data-ht]').value); return w && t ? w+'|'+t : ''; }).filter(Boolean); if (h.length) p.hab = [...new Set(h)].sort(); else delete p.hab; }
         p.extra ??= {}; if (fx) p.extra[pym] = fx; else delete p.extra[pym];
         save(); after ? after() : close(); }
       if (b.dataset.del){ const n = S.appts.filter(a=>a.pid===id).length;
