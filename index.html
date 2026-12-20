@@ -37,6 +37,7 @@ main{max-width:720px;margin:0 auto;padding:8px}
 button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
 button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer}
 *:focus,*:focus-visible{outline:none!important}
+button,a,.slot,.it,.mrow,[data-ap],[data-pat]{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 input:focus,select:focus,textarea:focus{border-color:var(--pri)}
 button.p{background:var(--pri);color:#fff;border-color:var(--pri)}
 button.a{background:var(--acc);color:#fff;border-color:var(--acc)}
@@ -201,7 +202,7 @@ async function copy(t){ try { await navigator.clipboard.writeText(t); toast('Cop
 
 // ---------- diálogo ----------
 const dlg = $('dlg');
-function sheet(html, bind){ const o = $('sh'), n = o.cloneNode(false); o.replaceWith(n); n.innerHTML = html; if (!dlg.open) dlg.showModal(); bind && bind(n); requestAnimationFrame(() => { const f = document.activeElement; if (f && f !== document.body && f.tagName !== 'INPUT') f.blur(); }); }
+function sheet(html, bind){ const o = $('sh'), n = o.cloneNode(false); o.replaceWith(n); n.innerHTML = html; if (!dlg.open) dlg.showModal(); bind && bind(n); }
 function close(){ dlg.close(); render(); }
 dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
 dlg.addEventListener('cancel', e => { e.preventDefault(); close(); });
