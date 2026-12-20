@@ -513,7 +513,7 @@ function editPatient(id, after){
       return (c.some(Boolean)||x.some(Boolean)) ? `<h2 class="sec">Sesiones en ${y}: ${c.reduce((a,b)=>a+b,0)}${p.nomsg?'':' · '+eur0((c.reduce((a,b)=>a+b,0)+x.reduce((a,b)=>a+b,0))*fee(p))}</h2><div class="list">${c.map((n,m)=>`<div class="it" style="cursor:default;padding:6px 0"><span style="text-transform:capitalize;width:7em;flex:none">${MN[m]}</span><span style="flex:1"><span class="bar" style="display:block;margin:0;width:${n/mx*100}%;${n?'':'opacity:0'}"></span></span><b style="width:3.2em;text-align:right">${n}${x[m]?`<small class="note">+${x[m]}</small>`:''}</b>${p.nomsg?'':`<span class="note" style="width:4.5em;text-align:right;font-variant-numeric:tabular-nums">${n+x[m]?eur0((n+x[m])*fee(p)):''}</span>`}</div>`).join('')}</div>` : ''; })()}
     `, sh => {
     sh.addEventListener('click', e => { const b=e.target.closest('button'); if(!b) return;
-      if (b.dataset.addrep){ const r = document.createElement('div'); r.className = 'row pair newrep'; r.innerHTML = '<div><input type="date" data-rd aria-label="Fecha (opcional)"></div><div><input data-rn placeholder="Nota (opcional)"></div>'; b.before(r); return; }
+      if (b.dataset.addrep){ const r = document.createElement('div'); r.className = 'row pair newrep'; r.innerHTML = '<div><small class="note">Fecha (opcional)</small><input type="date" data-rd aria-label="Fecha (opcional)"></div><div><small class="note">¿De qué es?</small><input data-rn placeholder="Ej. para el cole"></div>'; b.before(r); return; }
       if (b.dataset.rdone){ const r = S.reports.find(x => x.id===b.dataset.rdone); if (r){ r.done = true; save(); } b.closest('.row').remove(); return; }
       if (b.dataset.addhab){ const r = sh.querySelectorAll('.hab'), n = r[r.length-1].cloneNode(true); n.querySelector('[data-hw]').value=''; n.querySelector('[data-ht]').value=''; b.before(n); return; }
       if (b.dataset.fx){ fx = Math.max(0, fx + +b.dataset.fx); sh.querySelector('#fxn').textContent = fx; if (!fx) sh.querySelector('#fxrow').remove(); return; }
@@ -521,7 +521,8 @@ function editPatient(id, after){
         Object.assign(p,{nino:nm, madre:sh.querySelector('#pm').value.trim(), tel:sh.querySelector('#pt').value.trim(), nac:sh.querySelector('#pb').value.trim(), cierre:sh.querySelector('#pc').value, nomsg:sh.querySelector('#pnm').checked, archived:sh.querySelector('#par').checked});
         { const f = sh.querySelector('#pf').value.trim().replace(',','.'); if (f === '' || isNaN(+f)) delete p.fee; else p.fee = +f; }
         if (sh.querySelector('.hab')){ const h = [...sh.querySelectorAll('.hab')].map(r => { const w = r.querySelector('[data-hw]').value, t = normH(r.querySelector('[data-ht]').value); return w && t ? w+'|'+t : ''; }).filter(Boolean); if (h.length) p.hab = [...new Set(h)].sort(); else delete p.hab; }
-        sh.querySelectorAll('.newrep').forEach(r => S.reports.push({id:uid(), pid:p.id, due:r.querySelector('[data-rd]').value||'', note:r.querySelector('[data-rn]').value.trim(), done:false}));
+        if ([...sh.querySelectorAll('.newrep')].some(r => !r.querySelector('[data-rn]').value.trim() && r.querySelector('[data-rd]').value)){ toast('Escribe de qué es el informe'); return; }
+        sh.querySelectorAll('.newrep').forEach(r => { if (!r.querySelector('[data-rn]').value.trim()) return; S.reports.push({id:uid(), pid:p.id, due:r.querySelector('[data-rd]').value||'', note:r.querySelector('[data-rn]').value.trim(), done:false}); });
         p.extra ??= {}; if (fx) p.extra[pym] = fx; else delete p.extra[pym];
         save(); after ? after() : close(); }
       if (b.dataset.del){ const n = S.appts.filter(a=>a.pid===id).length;
