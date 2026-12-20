@@ -377,8 +377,8 @@ const isChange = (p, items) => !!p.hab?.length && items.some(a => !p.hab.include
 function msgChange(p, items){
   const st = S.settings, l = listTxt(items).replace(/^El /,'el ').replace(/\.$/,'');
   const fin = p.cierre==='saludo' ? 'un saludo' : 'un abrazo';
-  if (p.madre) return `${st.greeting} ${p.madre}, ¿os importaría venir esta semana ${l}? Ya me decís, ${fin}.`;
-  return `${st.greetingDirect} ${p.nino}, ¿te importaría venir esta semana ${l}? Ya me dices, ${fin}.`;
+  if (p.madre) return `${st.greeting} ${p.madre}, ¿podríais venir esta semana ${l}? Ya me decís, ${fin}.`;
+  return `${st.greetingDirect} ${p.nino}, ¿podrías venir esta semana ${l}? Ya me dices, ${fin}.`;
 }
 function weekMsgs(w){
   const a0=ymd(w), a1=ymd(addD(w,6)), by={};
