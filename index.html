@@ -47,6 +47,8 @@ textarea{min-height:110px;resize:vertical}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 auto}
+.seg.st button{min-height:38px;padding:6px 4px;font-size:.95rem}
+.row.pair input,.row.pair select{width:100%;min-width:0;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}.row.pair input[type=date],.row.pair input[type=time]{display:block;text-align:left}
 .row.pair{flex-wrap:nowrap;align-items:flex-start}.row.pair>div{flex:1 1 0;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .day{padding:6px 10px}
@@ -271,9 +273,8 @@ function editAppt(id){
   const a = S.appts.find(x=>x.id===id); if(!a) return; const p = P(a.pid)||{nino:'?'};
   const inf = dayInfo(a.date); const times=[...new Set([...inf.hours,a.time])].sort();
   sheet(`<button class="pname" data-chg="1" aria-label="Cambiar paciente"><span>${esc(p.nino)}</span><small>Cambiar ›</small></button>
-    ${p.nomsg?'':`<label>Estado</label><div class="seg">${Object.entries(STL).map(([k,l])=>`<button data-st="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>`}
-    <label for="at">Hora</label><input id="at" type="time" step="300" value="${a.time}">
-    <label for="ad">Día</label><input id="ad" type="date" value="${a.date}">
+    ${p.nomsg?'':`<label>Estado</label><div class="seg st">${Object.entries(STL).map(([k,l])=>`<button data-st="${k}" aria-pressed="${a.st===k}">${l}</button>`).join('')}</div>`}
+    <div class="row pair"><div><label for="ad">Día</label><input id="ad" type="date" value="${a.date}"></div><div><label for="at">Hora</label><input id="at" type="time" step="300" value="${a.time}"></div></div>
     <div class="row" style="margin-top:14px"><button class="del" data-del="1">Borrar cita</button></div>
     <div class="row" style="margin-top:8px"><button class="p" data-x="1">Hecho</button></div>`, sh => {
     const clear = () => { S.appts = S.appts.filter(x => x===a || x.date!==a.date || x.time!==a.time); };
