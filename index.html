@@ -51,7 +51,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .seg.st button{min-height:38px;padding:6px 4px;font-size:.95rem}
 .row.pair input,.row.pair select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}.row.pair input{-webkit-appearance:none;appearance:none}.row.pair input[type=date],.row.pair input[type=time]{display:block;text-align:left}
 .row.hab>*{flex:1 1 0;min-width:0;max-width:100%;width:100%;box-sizing:border-box}.row.hab input{-webkit-appearance:none;appearance:none;display:block;text-align:left}
-.row.pair{flex-wrap:nowrap;align-items:flex-start}.row.pair>div{flex:1 1 0;min-width:0}
+.row.pair,.row.hab{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:start}.row.pair>*,.row.hab>*{min-width:0;width:100%;max-width:100%;box-sizing:border-box}.row.pair input,.row.pair select,.row.hab input,.row.hab select{width:100%!important;min-width:0!important;box-sizing:border-box}.row.pair>div{flex:1 1 0;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .day{padding:6px 10px}
 .day{border-left:6px solid var(--pri)}
