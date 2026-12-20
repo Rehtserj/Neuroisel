@@ -47,6 +47,7 @@ textarea{min-height:110px;resize:vertical}
 label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 auto}
+.row.pair{flex-wrap:nowrap;align-items:flex-start}.row.pair>div{flex:1 1 0;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .day{padding:6px 10px}
 .day{border-left:6px solid var(--pri)}
@@ -486,10 +487,8 @@ function vPacientes(){
 function editPatient(id, after){
   const p = P(id); const pym = `${pm.getFullYear()}-${pad(pm.getMonth()+1)}`; let fx = exS(p, pym);
   sheet(`<h3>${p.nino?esc(p.nino):'Nuevo paciente'}</h3>
-    <label for="pn">Niño/a</label><input id="pn" value="${esc(p.nino)}">
-    <label for="pm">Madre o padre (a quien escribes)</label><input id="pm" value="${esc(p.madre)}" placeholder="Vacío = escribes al paciente directamente">
-    <label for="pb">Fecha o año de nacimiento</label><input id="pb" value="${esc(p.nac||'')}" placeholder="Ej. 14/03/2019 o 2019" inputmode="numeric">
-    <label for="pt">Teléfono de WhatsApp</label><input id="pt" type="tel" inputmode="tel" value="${esc(p.tel)}" placeholder="Ej. 600 123 456">
+    <div class="row pair"><div><label for="pn">Niño/a</label><input id="pn" value="${esc(p.nino)}"></div><div><label for="pm">Madre/padre</label><input id="pm" value="${esc(p.madre)}" placeholder="Vacío = directo"></div></div>
+    <div class="row pair"><div><label for="pb">Nacimiento</label><input id="pb" value="${esc(p.nac||'')}" placeholder="2019" inputmode="numeric"></div><div><label for="pt">WhatsApp</label><input id="pt" type="tel" inputmode="tel" value="${esc(p.tel)}" placeholder="600 123 456"></div></div>
     <label for="pc">Despedida del mensaje</label><select id="pc"><option value="abrazo" ${p.cierre!=='saludo'?'selected':''}>${esc(S.settings.closeAbrazo)}</option><option value="saludo" ${p.cierre==='saludo'?'selected':''}>${esc(S.settings.closeSaludo)}</option></select>
     ${p.nomsg?'':`<label>Hora habitual</label>${((p.hab||[]).length ? p.hab : ['']).map(k => { const [w,t] = k ? k.split('|') : ['','']; return `<div class="row hab" style="flex-wrap:nowrap;margin-bottom:6px"><select data-hw style="flex:1"><option value="">—</option>${[1,2,3,4,5,6].map(i=>`<option value="${i}" ${String(i)===w?'selected':''}>${DN[i]}</option>`).join('')}</select><input data-ht type="time" step="300" value="${t}" style="flex:1"></div>`; }).join('')}<button type="button" data-addhab="1" style="background:none;border:0;padding:2px 0;min-height:0;width:auto;color:var(--pri);font-weight:600;font-size:.9rem">+ otro día</button>`}
     <label for="pf">Precio por sesión (€)</label><input id="pf" inputmode="decimal" value="${p.fee ?? ''}" placeholder="${S.settings.fee ?? 55} € (el normal)">
